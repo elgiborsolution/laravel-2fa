@@ -1,0 +1,241 @@
+<?php
+
+namespace ESolution\Laravel2FA\Services;
+
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Validator;
+use ESolution\Laravel2FA\Models\TwoFACode;
+use ESolution\Laravel2FA\Models\TwoFASetting;
+use ESolution\Laravel2FA\Models\TwoFALog;
+use ESolution\Laravel2FA\Helpers\Base32;
+use ESolution\Laravel2FA\Helpers\TOTP;
+
+class TwoFAService
+{
+    protected array $config;
+
+    public function __construct(array $config)
+    {
+        $this->config = $config;
+    }
+
+    protected function codeHash(string $code): string
+    {
+        $key = config('app.key');
+        return hash_hmac('sha256', $code, $key);
+    }
+
+    protected function randomNumeric(int $length): string
+    {
+        $min = 10 ** ($length - 1);
+        $max = (10 ** $length) - 1;
+        return (string) random_int($min, $max);
+    }
+
+    protected function logEvent($userId, string $event, array $meta = []): void
+    {
+        TwoFALog::create([
+            'user_id' => (string)$userId,
+            'event' => $event,
+            'ip' => request()->ip(),
+            'user_agent' => substr((string)request()->userAgent(), 0, 255),
+            'meta' => $meta,
+        ]);
+    }
+
+    public function initTotp($userId, ?string $label = null): array
+    {
+        $secret = Base32::randomSecret(20);
+        $issuer = $this->config['issuer'] ?? 'Laravel';
+        $label = $label ?: ('user-'.$userId);
+        $uri = TOTP::otpauthUri($secret, $label, $issuer);
+        TwoFASetting::updateOrCreate(['user_id' => (string)$userId], [
+            'method' => 'totp',
+            'totp_secret' => $secret,
+            'enabled' => false,
+        ]);
+        $this->logEvent($userId, 'init_totp', ['label' => $label]);
+        return ['secret' => $secret, 'otpauth_uri' => $uri];
+    }
+
+    public function confirmTotp($userId, string $code): bool
+    {
+        $setting = TwoFASetting::where('user_id', (string)$userId)->first();
+        if (!$setting || !$setting->totp_secret) return false;
+        $valid = TOTP::verify($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
+        if ($valid) {
+            $setting->enabled = true;
+            $setting->method = 'totp';
+            $setting->save();
+            $this->logEvent($userId, 'confirm_totp_success');
+            return true;
+        }
+        $this->logEvent($userId, 'confirm_totp_failed');
+        return false;
+    }
+
+    public function disable($userId): void
+    {
+        TwoFASetting::where('user_id', (string)$userId)->update([
+            'enabled' => false, 'method' => null
+        ]);
+        $this->logEvent($userId, '2fa_disabled');
+    }
+
+    public function createSelfGenerated($userId, string $channel, string $destination, ?string $purpose = null): array
+    {
+        $length = $this->config['code_length'] ?? 6;
+        $ttl = (int)($this->config['self_generated_ttl'] ?? 300);
+        $cooldown = (int)($this->config['cooldown_seconds_between_requests'] ?? 30);
+
+        // Cooldown check
+        $last = TwoFACode::where('user_id', (string)$userId)->whereNull('used_at')
+            ->orderByDesc('id')->first();
+        if ($last && $last->created_at && $last->created_at->diffInSeconds(now()) < $cooldown) {
+            throw new \RuntimeException('Too many requests. Please wait a moment.');
+        }
+
+        // Generate unique active code
+        $code = $this->randomNumeric($length);
+        $exists = TwoFACode::whereNull('used_at')
+            ->where('expires_at', '>', now())
+            ->where(function($q) use ($code) {
+                $q->where('code_plain', $code)->orWhere('code_hash', $this->codeHash($code));
+            })->exists();
+        if ($exists) {
+            // regenerate once
+            $code = $this->randomNumeric($length);
+        }
+
+        $record = new TwoFACode();
+        $record->user_id = (string)$userId;
+        $record->purpose = $purpose;
+        $record->channel = $channel;
+        $record->destination = $destination;
+        $record->attempts = 0;
+        $record->max_attempts = (int)($this->config['max_attempts'] ?? 5);
+        $record->expires_at = now()->addSeconds($ttl);
+        $record->ip = request()->ip();
+        $record->user_agent = substr((string)request()->userAgent(), 0, 255);
+        if (($this->config['hash_codes'] ?? true) === true) {
+            $record->code_hash = $this->codeHash($code);
+        } else {
+            $record->code_plain = $code;
+        }
+        $record->save();
+
+        // Send via channel
+        $context = ['subject' => 'Your 2FA Code', 'purpose' => $purpose, 'ttl' => $ttl, 'code' => $code];
+
+        $message = "Your verification code is {$code}. It will expire in {$ttl} seconds.";
+        $this->sendMessage($channel, $destination, $message, $context);
+
+        $this->logEvent($userId, 'self_code_created', ['channel' => $channel, 'purpose' => $purpose]);
+        return ['id' => $record->id, 'expires_at' => $record->expires_at, 'ttl' => $ttl];
+    }
+
+    protected function sendMessage(string $channel, string $to, string $message, array $context = []): void
+    {
+        $binding = match ($channel) {
+            'email' => '2fa.sender.email',
+            'sms' => '2fa.sender.sms',
+            'whatsapp' => '2fa.sender.whatsapp',
+            default => null
+        };
+        if (!$binding) throw new \RuntimeException('Invalid channel');
+        $sender = App::make($binding);
+        if (!is_callable($sender)) {
+            throw new \RuntimeException("Sender for channel {$channel} is not configured.");
+        }
+        $sender($to, $message, $context);
+    }
+
+    public function validate($userId, string $code, ?string $purpose = null): bool
+    {
+        $setting = TwoFASetting::where('user_id', (string)$userId)->first();
+        if ($setting && $setting->locked_until && now()->lessThan($setting->locked_until)) {
+            $this->logEvent($userId, 'validate_locked');
+            return false;
+        }
+
+        // Prefer TOTP if enabled
+        if ($setting && $setting->enabled && $setting->method === 'totp' && $setting->totp_secret) {
+            $ok = \ESolution\Laravel2FA\Helpers\TOTP::verify($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
+            $this->logEvent($userId, $ok ? 'totp_validate_success' : 'totp_validate_failed');
+            if (!$ok) $this->handleFailedAttempt($userId);
+            return $ok;
+        }
+
+        // Self-generated
+        $record = TwoFACode::where('user_id', (string)$userId)
+            ->whereNull('used_at')
+            ->where(function($q) use ($code) {
+                $q->where('code_plain', $code)->orWhere('code_hash', $this->codeHash($code));
+            })
+            ->orderByDesc('id')->first();
+
+        if (!$record) {
+            $this->logEvent($userId, 'validate_failed_no_active_code');
+            $this->handleFailedAttempt($userId);
+            return false;
+        }
+
+        if (now()->greaterThan($record->expires_at)) {
+            $this->logEvent($userId, 'validate_failed_expired');
+            $this->handleFailedAttempt($userId);
+            return false;
+        }
+
+        if ($record->attempts >= $record->max_attempts) {
+            $this->logEvent($userId, 'validate_failed_max_attempts');
+            $this->lockUser($userId);
+            return false;
+        }
+
+        $match = ($record->code_plain && hash_equals($record->code_plain, $code))
+              || ($record->code_hash && hash_equals($record->code_hash, $this->codeHash($code)));
+
+        $record->attempts += 1;
+        if ($match) {
+            $record->used_at = now();
+        }
+        $record->save();
+
+        if ($match) {
+            $this->logEvent($userId, 'self_code_validate_success');
+            return true;
+        } else {
+            $this->logEvent($userId, 'self_code_validate_failed');
+            if ($record->attempts >= $record->max_attempts) {
+                $this->lockUser($userId);
+            }
+            return false;
+        }
+    }
+
+    protected function handleFailedAttempt($userId): void
+    {
+        $setting = TwoFASetting::firstOrCreate(['user_id' => (string)$userId], []);
+        $recentFails = TwoFALog::where('user_id', (string)$userId)
+            ->where('event', 'like', '%failed%')
+            ->where('created_at', '>', now()->subMinutes(10))
+            ->count();
+        if ($recentFails >= ($this->config['max_attempts'] ?? 5)) {
+            $this->lockUser($userId);
+        }
+    }
+
+    protected function lockUser($userId): void
+    {
+        $minutes = (int)($this->config['lock_minutes_after_max'] ?? 15);
+        TwoFASetting::updateOrCreate(['user_id' => (string)$userId], [
+            'locked_until' => now()->addMinutes($minutes),
+        ]);
+        $this->logEvent($userId, 'user_locked', ['minutes' => $minutes]);
+    }
+}
