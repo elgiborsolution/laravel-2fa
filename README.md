@@ -130,6 +130,23 @@ protected $routeMiddleware = [
 - Enable mail logging (e.g., `MAIL_MAILER=log`) to see email messages in logs.
 - For SMS/WhatsApp, just bind callbacks that `Log::info()` the outbound text.
 
+---
+
+## Support & Hiring
+
+Need professional help or want to move faster? **Hire the E-Solution / Elgibor team** for integration, audits, or custom features.  
+📧 **info@elgibor-solution.com**
+
+---
+
+## Donations
+
+If this package saves you time, consider supporting development ❤️
+
+- **Ko‑fi**: [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/U7U21L7D5J)
+
+---
+
 ## License
 
 Apache-2.0
