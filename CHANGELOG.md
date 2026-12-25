@@ -8,6 +8,7 @@ All notable changes to this package are documented here ([Keep a Changelog](http
 - `POST /2fa/create` sends only to the user's destination on file (`destinations` config); request `destination` ignored.
 - `POST /2fa/disable` and `POST /2fa/init-totp` require a valid code while 2FA is enabled; re-enrollment is staged until confirmed.
 - Every wrong guess counts against the current code; `purpose` enforced; new code expires the previous one.
+- Attempt counting is atomic, so concurrent wrong guesses cannot exceed `max_attempts`.
 - TOTP replay protection; TOTP accepted only for `purpose` null/`login`.
 - `/2fa/*` routes throttled.
 
