@@ -4,7 +4,7 @@ namespace ESolution\Laravel2FA\Http\Controllers;
 
 use Illuminate\Routing\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use ESolution\Laravel2FA\Services\TwoFAService;
 
 class TwoFAController extends Controller
@@ -20,6 +20,8 @@ class TwoFAController extends Controller
     public function initTotp(Request $request)
     {
         $userId = $request->user()->getKey();
+        // Re-enrolling replaces (and disables) the current secret, so it needs a valid code.
+        $this->requireCurrentCode($request, $userId);
         return response()->json($this->service->initTotp($userId, $request->get('label')));
     }
 
@@ -36,20 +38,30 @@ class TwoFAController extends Controller
     public function disable(Request $request)
     {
         $userId = $request->user()->getKey();
+        $this->requireCurrentCode($request, $userId);
         $this->service->disable($userId);
         return response()->json(['success' => true]);
     }
 
-    // Create self-generated code and send via channel
+    // Create self-generated code and send it to the user's own address/number
     public function createCode(Request $request)
     {
         $request->validate([
             'channel' => 'required|in:email,sms,whatsapp',
-            'destination' => 'required|string',
             'purpose' => 'nullable|string'
         ]);
-        $userId = $request->user()->getKey();
-        $res = $this->service->createSelfGenerated($userId, $request->get('channel'), $request->get('destination'), $request->get('purpose'));
+        $user = $request->user();
+        $channel = $request->get('channel');
+
+        // Never send to a caller-supplied destination: whoever holds only the
+        // password could otherwise receive the code themselves.
+        $attribute = config("2fa.destinations.$channel");
+        $destination = $attribute ? $user->{$attribute} : null;
+        if (! is_string($destination) || $destination === '') {
+            throw ValidationException::withMessages(['channel' => "No {$channel} destination on file for this account."]);
+        }
+
+        $res = $this->service->createSelfGenerated($user->getKey(), $channel, $destination, $request->get('purpose'));
         return response()->json($res);
     }
 
@@ -60,5 +72,16 @@ class TwoFAController extends Controller
         $userId = $request->user()->getKey();
         $ok = $this->service->validate($userId, $request->get('code'), $request->get('purpose'));
         return response()->json(['success' => $ok]);
+    }
+
+    protected function requireCurrentCode(Request $request, $userId): void
+    {
+        if (! $this->service->isEnabled($userId)) {
+            return;
+        }
+        $request->validate(['code' => 'required|string']);
+        if (! $this->service->validate($userId, $request->get('code'))) {
+            throw ValidationException::withMessages(['code' => 'Invalid 2FA code.']);
+        }
     }
 }
