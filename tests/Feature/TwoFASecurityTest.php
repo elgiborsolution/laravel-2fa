@@ -45,7 +45,8 @@ class TwoFASecurityTest extends TestCase
             $this->assertFalse($svc->validate($user->id, $wrong, 'login'));
         }
 
-        // correct code no longer accepted after max_attempts wrong guesses
+        // clear the account lock: the code itself must be burned
+        TwoFASetting::where('user_id', (string) $user->id)->update(['locked_until' => null]);
         $this->assertFalse($svc->validate($user->id, $code, 'login'));
     }
 
@@ -117,6 +118,36 @@ class TwoFASecurityTest extends TestCase
 
         $this->actingAs($user)->postJson('2fa/init-totp')->assertStatus(422);
         $this->assertTrue((bool) TwoFASetting::where('user_id', (string) $user->id)->value('enabled'));
+    }
+
+    public function test_reenroll_keeps_2fa_on_until_confirmed(): void
+    {
+        $user = $this->user();
+        $old = $this->enableTotp($user);
+
+        $new = $this->actingAs($user)->postJson('2fa/init-totp', ['code' => TOTP::now($old)])->assertOk()->json('secret');
+        $setting = TwoFASetting::where('user_id', (string) $user->id)->first();
+        $this->assertTrue($setting->enabled, 'still enabled while re-enrolling');
+        $this->assertSame($old, $setting->totp_secret);
+
+        $this->actingAs($user)->postJson('2fa/confirm-totp', ['code' => TOTP::now($new)])->assertJson(['success' => true]);
+        $this->assertSame($new, TwoFASetting::where('user_id', (string) $user->id)->value('totp_secret'));
+    }
+
+    public function test_confirm_without_pending_enrollment_fails(): void
+    {
+        $user = $this->user();
+        $secret = $this->enableTotp($user);
+
+        $this->actingAs($user)->postJson('2fa/confirm-totp', ['code' => TOTP::now($secret)])->assertJson(['success' => false]);
+    }
+
+    public function test_totp_not_accepted_for_non_login_purpose(): void
+    {
+        $user = $this->user();
+        $secret = $this->enableTotp($user);
+
+        $this->assertFalse(app(TwoFAService::class)->validate($user->id, TOTP::now($secret), 'verify-phone'));
     }
 
     public function test_base32_roundtrip(): void

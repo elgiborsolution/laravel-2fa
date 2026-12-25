@@ -59,10 +59,9 @@ class TwoFAService
         $issuer = $this->config['issuer'] ?? 'Laravel';
         $label = $label ?: ('user-'.$userId);
         $uri = TOTP::otpauthUri($secret, $label, $issuer);
+        // Stage the new secret; the active one (and enabled flag) stay until confirmTotp succeeds.
         TwoFASetting::updateOrCreate(['user_id' => (string)$userId], [
-            'method' => 'totp',
-            'totp_secret' => $secret,
-            'enabled' => false,
+            'totp_pending_secret' => $secret,
         ]);
         $this->logEvent($userId, 'init_totp', ['label' => $label]);
         return ['secret' => $secret, 'otpauth_uri' => $uri];
@@ -71,17 +70,22 @@ class TwoFAService
     public function confirmTotp($userId, string $code): bool
     {
         $setting = TwoFASetting::where('user_id', (string)$userId)->first();
-        if (!$setting || !$setting->totp_secret) return false;
-        $counter = TOTP::match($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
+        // pending secret; or a pre-upgrade enrollment that was never confirmed
+        $secret = $setting?->totp_pending_secret ?: (($setting && !$setting->enabled) ? $setting->totp_secret : null);
+        if (!$secret) return false;
+        $counter = TOTP::match($secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
         if ($counter !== null) {
             $setting->enabled = true;
             $setting->method = 'totp';
+            $setting->totp_secret = $secret;
+            $setting->totp_pending_secret = null;
             $setting->totp_last_counter = $counter;
             $setting->save();
             $this->logEvent($userId, 'confirm_totp_success');
             return true;
         }
         $this->logEvent($userId, 'confirm_totp_failed');
+        $this->handleFailedAttempt($userId);
         return false;
     }
 
@@ -174,8 +178,9 @@ class TwoFAService
             return false;
         }
 
-        // Prefer TOTP if enabled
-        if ($setting && $setting->enabled && $setting->method === 'totp' && $setting->totp_secret) {
+        // TOTP proves "the account owner", so it is accepted only for login-type
+        // checks. Other purposes (e.g. verifying a new phone) need the sent code.
+        if (($purpose === null || $purpose === 'login') && $setting && $setting->enabled && $setting->method === 'totp' && $setting->totp_secret) {
             $counter = TOTP::match($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
             // reject replay of an already-accepted (or older) time-step
             $ok = $counter !== null && ($setting->totp_last_counter === null || $counter > (int) $setting->totp_last_counter);
