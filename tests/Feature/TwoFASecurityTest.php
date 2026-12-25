@@ -4,6 +4,7 @@ namespace ESolution\Laravel2FA\Tests\Feature;
 
 use ESolution\Laravel2FA\Helpers\Base32;
 use ESolution\Laravel2FA\Helpers\TOTP;
+use ESolution\Laravel2FA\Models\TwoFACode;
 use ESolution\Laravel2FA\Models\TwoFASetting;
 use ESolution\Laravel2FA\Services\TwoFAService;
 use ESolution\Laravel2FA\Tests\TestCase;
@@ -48,6 +49,40 @@ class TwoFASecurityTest extends TestCase
         // clear the account lock: the code itself must be burned
         TwoFASetting::where('user_id', (string) $user->id)->update(['locked_until' => null]);
         $this->assertFalse($svc->validate($user->id, $code, 'login'));
+    }
+
+    public function test_concurrent_guesses_cannot_exceed_or_reset_the_attempt_limit(): void
+    {
+        $user = $this->user();
+        $svc = app(TwoFAService::class);
+        $svc->createSelfGenerated($user->id, 'email', $user->email, 'login');
+        $code = $this->lastCode();
+
+        // Concurrent requests use up every attempt after this one has read the code row.
+        TwoFACode::retrieved(function (TwoFACode $row) {
+            TwoFACode::whereKey($row->id)->update(['attempts' => $row->max_attempts]);
+        });
+
+        $this->assertFalse($svc->validate($user->id, $code, 'login'));
+        $row = TwoFACode::where('user_id', (string) $user->id)->first();
+        $this->assertSame(5, (int) $row->attempts, 'count not overwritten by a stale save');
+        $this->assertNull($row->used_at);
+    }
+
+    public function test_double_submit_of_correct_code_succeeds_once_without_locking(): void
+    {
+        $user = $this->user();
+        $svc = app(TwoFAService::class);
+        $svc->createSelfGenerated($user->id, 'email', $user->email, 'login');
+        $code = $this->lastCode();
+
+        // A concurrent request marks the code used after this one has read it.
+        TwoFACode::retrieved(function (TwoFACode $row) {
+            TwoFACode::whereKey($row->id)->update(['used_at' => now()]);
+        });
+
+        $this->assertFalse($svc->validate($user->id, $code, 'login'));
+        $this->assertNull(TwoFASetting::where('user_id', (string) $user->id)->value('locked_until'));
     }
 
     public function test_purpose_must_match(): void

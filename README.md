@@ -106,13 +106,14 @@ $isValid = TwoFA::validate($user->id, $request->code, 'login');
 ## Fraud & Security
 
 - **Hashed codes** at rest (HMAC-SHA256 with `APP_KEY`). Set `hash_codes=false` to store plaintext (not recommended).
-- **Per-code attempt limit** (config `max_attempts`). Every wrong guess counts against the user's current code; requesting a new code expires the previous one.
+- **Per-code attempt limit** (config `max_attempts`). Every wrong guess counts against the user's current code; requesting a new code expires the previous one. Attempts are counted atomically in the database, so parallel guesses cannot exceed the limit, and a code can be used only once.
 - **TOTP replay protection**: an accepted TOTP code (time-step) cannot be used again.
 - **TOTP only for login checks**: `validate()` accepts an authenticator code only when `purpose` is `null` or `'login'`. Any other purpose (e.g. `verify-phone`) requires the code that was sent.
 - **Codes go only to the destination on file** (`destinations` config), never to an address supplied by the caller.
 - **Disabling or re-enrolling 2FA requires a valid code** while 2FA is enabled.
 - **Cooldown** between requests (`cooldown_seconds_between_requests`).
 - **Temporary account lock** after too many failures (`lock_minutes_after_max`). Lock status is tracked in `two_fa_settings.locked_until`.
+- **Trade-off: lockout by an attacker.** The cooldown and the account lock are per user, not per client. Someone who can trigger code requests or submit guesses for an account (e.g. knows its password) can keep the owner from getting a fresh code for `cooldown_seconds_between_requests` (30 s) and lock 2FA for `lock_minutes_after_max` (15 min). This is the price of limiting guessing; watch `two_fa_logs` for repeated `user_locked` events and reset `locked_until` for a verified owner if needed.
 - **IP & User-Agent logging** for every action in `two_fa_logs`.
 
 > Tip: Add additional monitoring or alerts by listening to model events or querying `two_fa_logs`.

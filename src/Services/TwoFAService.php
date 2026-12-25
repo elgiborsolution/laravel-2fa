@@ -213,7 +213,17 @@ class TwoFAService
             return false;
         }
 
-        if ($record->attempts >= $record->max_attempts) {
+        // Claim one attempt atomically before comparing, so concurrent guesses
+        // can't exceed max_attempts or overwrite each other's count.
+        $claimed = TwoFACode::whereKey($record->id)->whereNull('used_at')
+            ->whereColumn('attempts', '<', 'max_attempts')
+            ->increment('attempts');
+
+        if (!$claimed) {
+            // Used meanwhile (e.g. a double submit): just fail, don't lock the owner out.
+            if (TwoFACode::whereKey($record->id)->whereNotNull('used_at')->exists()) {
+                return false;
+            }
             $this->logEvent($userId, 'validate_failed_max_attempts');
             $this->lockUser($userId);
             return false;
@@ -222,22 +232,17 @@ class TwoFAService
         $match = ($record->code_plain && hash_equals($record->code_plain, $code))
               || ($record->code_hash && hash_equals($record->code_hash, $this->codeHash($code)));
 
-        $record->attempts += 1;
-        if ($match) {
-            $record->used_at = now();
-        }
-        $record->save();
-
-        if ($match) {
+        // Single use: only one concurrent request can mark the code used.
+        if ($match && TwoFACode::whereKey($record->id)->whereNull('used_at')->update(['used_at' => now()])) {
             $this->logEvent($userId, 'self_code_validate_success');
             return true;
-        } else {
-            $this->logEvent($userId, 'self_code_validate_failed');
-            if ($record->attempts >= $record->max_attempts) {
-                $this->lockUser($userId);
-            }
-            return false;
         }
+
+        $this->logEvent($userId, 'self_code_validate_failed');
+        if ((int) TwoFACode::whereKey($record->id)->value('attempts') >= $record->max_attempts) {
+            $this->lockUser($userId);
+        }
+        return false;
     }
 
     protected function handleFailedAttempt($userId): void
