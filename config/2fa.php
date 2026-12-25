@@ -16,6 +16,14 @@ return [
         'whatsapp' => false,
     ],
 
+    // User model attribute holding each channel's destination. POST /2fa/create
+    // always sends to this value; a destination in the request is ignored.
+    'destinations' => [
+        'email' => 'email',
+        'sms' => 'phone',
+        'whatsapp' => 'phone',
+    ],
+
     // Code length for self-generated codes
     'code_length' => 6,
 
@@ -25,7 +33,7 @@ return [
     // Throttling / fraud controls
     'max_attempts' => 5,                 // per code
     'lock_minutes_after_max' => 15,      // user lock duration
-    'ip_rate_limit' => [                 // soft rate limit
+    'ip_rate_limit' => [                 // throttle on /2fa routes (per minute)
         'max_per_minute' => 10,
         'burst' => 20,
     ],

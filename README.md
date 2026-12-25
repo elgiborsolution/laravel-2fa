@@ -65,13 +65,18 @@ Email is supported out of the box via `Mail::raw()`.
 
 ## Routes
 
-These routes are auto-registered under `/2fa` with `web,auth` middleware.
+These routes are auto-registered under `/2fa` with `web,auth` middleware and a
+per-minute throttle (`ip_rate_limit.max_per_minute`, default 10).
 
-- `POST /2fa/init-totp` → Start TOTP setup. Returns `{ secret, otpauth_uri }`.
+- `POST /2fa/init-totp` → Start TOTP setup. Returns `{ secret, otpauth_uri }`. If 2FA is already enabled, body must include a valid `code`.
 - `POST /2fa/confirm-totp` → Enable TOTP (body: `code`).
-- `POST /2fa/disable` → Disable 2FA for the authenticated user.
-- `POST /2fa/create` → Generate self code and send (body: `channel, destination, purpose?`).
-- `POST /2fa/validate` → Validate any code (body: `code, purpose?`).
+- `POST /2fa/disable` → Disable 2FA for the authenticated user (body: `code`, required while 2FA is enabled).
+- `POST /2fa/create` → Generate self code and send it to the user's own email/phone (body: `channel, purpose?`). The destination comes from the user attribute in `config('2fa.destinations')`; any `destination` sent in the request is ignored.
+- `POST /2fa/validate` → Validate any code (body: `code, purpose?`). `purpose` must match the one used in `/create`.
+
+> **Verifying a new phone number or email?** Don't use `/2fa/create` for that. Call
+> `TwoFA::createSelfGenerated($user->id, 'sms', $newPhone, 'verify-phone')` from your own
+> controller, after checking the user is allowed to change it.
 
 ## Using the Facade
 
@@ -101,7 +106,10 @@ $isValid = TwoFA::validate($user->id, $request->code, 'login');
 ## Fraud & Security
 
 - **Hashed codes** at rest (HMAC-SHA256 with `APP_KEY`). Set `hash_codes=false` to store plaintext (not recommended).
-- **Per-code attempt limit** (config `max_attempts`).
+- **Per-code attempt limit** (config `max_attempts`). Every wrong guess counts against the user's current code; requesting a new code expires the previous one.
+- **TOTP replay protection**: an accepted TOTP code (time-step) cannot be used again.
+- **Codes go only to the destination on file** (`destinations` config), never to an address supplied by the caller.
+- **Disabling or re-enrolling 2FA requires a valid code** while 2FA is enabled.
 - **Cooldown** between requests (`cooldown_seconds_between_requests`).
 - **Temporary account lock** after too many failures (`lock_minutes_after_max`). Lock status is tracked in `two_fa_settings.locked_until`.
 - **IP & User-Agent logging** for every action in `two_fa_logs`.
@@ -118,6 +126,13 @@ protected $routeMiddleware = [
     'enforce2fa' => \ESolution\Laravel2FA\Http\Middleware\Enforce2FA::class,
 ];
 ```
+
+## Upgrading
+
+- Run `php artisan migrate` (adds `two_fa_settings.totp_last_counter`).
+- Set `destinations` in `config/2fa.php` if your user model doesn't use `email` / `phone`.
+- Frontends: stop sending `destination` to `/2fa/create`; send `code` to `/2fa/disable` and to `/2fa/init-totp` when re-enrolling; send the same `purpose` to `/create` and `/validate`.
+- TOTP previously failed with "Class not found" (the helper classes weren't autoloadable). It works now.
 
 ## Database
 

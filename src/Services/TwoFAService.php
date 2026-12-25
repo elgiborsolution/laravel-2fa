@@ -48,6 +48,11 @@ class TwoFAService
         ]);
     }
 
+    public function isEnabled($userId): bool
+    {
+        return (bool) TwoFASetting::where('user_id', (string)$userId)->value('enabled');
+    }
+
     public function initTotp($userId, ?string $label = null): array
     {
         $secret = Base32::randomSecret(20);
@@ -67,10 +72,11 @@ class TwoFAService
     {
         $setting = TwoFASetting::where('user_id', (string)$userId)->first();
         if (!$setting || !$setting->totp_secret) return false;
-        $valid = TOTP::verify($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
-        if ($valid) {
+        $counter = TOTP::match($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
+        if ($counter !== null) {
             $setting->enabled = true;
             $setting->method = 'totp';
+            $setting->totp_last_counter = $counter;
             $setting->save();
             $this->logEvent($userId, 'confirm_totp_success');
             return true;
@@ -111,6 +117,11 @@ class TwoFAService
             // regenerate once
             $code = $this->randomNumeric($length);
         }
+
+        // Only the newest code is valid, so attempts can't be spread across several live codes.
+        TwoFACode::where('user_id', (string)$userId)->where('purpose', $purpose)
+            ->whereNull('used_at')->where('expires_at', '>', now())
+            ->update(['expires_at' => now()]);
 
         $record = new TwoFACode();
         $record->user_id = (string)$userId;
@@ -165,18 +176,24 @@ class TwoFAService
 
         // Prefer TOTP if enabled
         if ($setting && $setting->enabled && $setting->method === 'totp' && $setting->totp_secret) {
-            $ok = \ESolution\Laravel2FA\Helpers\TOTP::verify($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
+            $counter = TOTP::match($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
+            // reject replay of an already-accepted (or older) time-step
+            $ok = $counter !== null && ($setting->totp_last_counter === null || $counter > (int) $setting->totp_last_counter);
+            if ($ok) {
+                $setting->totp_last_counter = $counter;
+                $setting->save();
+            }
             $this->logEvent($userId, $ok ? 'totp_validate_success' : 'totp_validate_failed');
             if (!$ok) $this->handleFailedAttempt($userId);
             return $ok;
         }
 
         // Self-generated
+        // Look up the user's current code (not by the submitted value) so every
+        // wrong guess counts against that code's max_attempts.
         $record = TwoFACode::where('user_id', (string)$userId)
+            ->where('purpose', $purpose)
             ->whereNull('used_at')
-            ->where(function($q) use ($code) {
-                $q->where('code_plain', $code)->orWhere('code_hash', $this->codeHash($code));
-            })
             ->orderByDesc('id')->first();
 
         if (!$record) {

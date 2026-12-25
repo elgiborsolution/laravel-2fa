@@ -8,7 +8,7 @@ class TwoFASetting extends Model
 {
     protected $table;
     protected $fillable = [
-        'user_id','enabled','method','totp_secret','recovery_codes','locked_until'
+        'user_id','enabled','method','totp_secret','recovery_codes','locked_until','totp_last_counter'
     ];
     protected $casts = [
         'enabled' => 'boolean',
