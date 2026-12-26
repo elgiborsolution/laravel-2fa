@@ -7,8 +7,8 @@ Two-Factor Authentication package for Laravel that supports:
 - Built-in **fraud protection**: attempt limits, cooldowns, per-user lock
 
 ## Requirements
-- PHP 8.1+
-- Laravel 10 or 11
+- PHP 8.3+
+- Laravel 12 or 13
 
 ## Installation
 
@@ -130,6 +130,14 @@ protected $routeMiddleware = [
 ```
 
 ## Upgrading
+
+### 2.1.0
+
+- Run `php artisan migrate`: it encrypts existing TOTP secrets with `APP_KEY`. Deploy code and migrate together; until the migration runs, users with a plain-text secret cannot verify TOTP. Rotating `APP_KEY` requires `APP_PREVIOUS_KEYS` to keep secrets readable.
+- The resend cooldown now uses the cache. Use a cache store with atomic `add` (redis, memcached, database) in multi-server setups.
+- Requires PHP ^8.3 and Laravel 12/13.
+
+### 2.0.0
 
 - Run `php artisan migrate` (adds `two_fa_settings.totp_last_counter` and `totp_pending_secret`).
 - If you call `validate()` with a purpose other than `null`/`'login'` for TOTP users, they now need a sent code for it.

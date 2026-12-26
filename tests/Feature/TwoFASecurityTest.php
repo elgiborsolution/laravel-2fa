@@ -9,6 +9,8 @@ use ESolution\Laravel2FA\Models\TwoFASetting;
 use ESolution\Laravel2FA\Services\TwoFAService;
 use ESolution\Laravel2FA\Tests\TestCase;
 use ESolution\Laravel2FA\Tests\TestUser;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 
 class TwoFASecurityTest extends TestCase
 {
@@ -183,6 +185,81 @@ class TwoFASecurityTest extends TestCase
         $secret = $this->enableTotp($user);
 
         $this->assertFalse(app(TwoFAService::class)->validate($user->id, TOTP::now($secret), 'verify-phone'));
+    }
+
+    public function test_totp_secret_is_encrypted_at_rest(): void
+    {
+        $user = $this->user();
+        $secret = $this->enableTotp($user);
+
+        $raw = DB::table('two_fa_settings')->where('user_id', (string) $user->id)->value('totp_secret');
+        $this->assertNotSame($secret, $raw);
+        $this->assertSame($secret, Crypt::decryptString($raw));
+        $this->assertSame($secret, TwoFASetting::where('user_id', (string) $user->id)->first()->totp_secret);
+    }
+
+    public function test_rewrap_migration_encrypts_plaintext_secrets_idempotently(): void
+    {
+        DB::table('two_fa_settings')->insert([
+            ['user_id' => '1', 'totp_secret' => 'PLAINSECRET', 'totp_pending_secret' => 'PLAINPENDING'],
+            ['user_id' => '2', 'totp_secret' => Crypt::encryptString('ALREADYENC'), 'totp_pending_secret' => null],
+        ]);
+        $migration = require __DIR__.'/../../database/migrations/2026_12_26_000000_encrypt_totp_secrets_in_two_fa_settings_table.php';
+
+        $migration->up();
+        $migration->up(); // second run must not double-encrypt
+
+        $one = TwoFASetting::where('user_id', '1')->first();
+        $this->assertSame('PLAINSECRET', $one->totp_secret);
+        $this->assertSame('PLAINPENDING', $one->totp_pending_secret);
+        $this->assertSame('ALREADYENC', TwoFASetting::where('user_id', '2')->first()->totp_secret);
+        $this->assertNull(TwoFASetting::where('user_id', '2')->first()->totp_pending_secret);
+        $this->assertNotSame('PLAINSECRET', DB::table('two_fa_settings')->where('user_id', '1')->value('totp_secret'));
+    }
+
+    public function test_totp_code_accepted_only_once_under_concurrency(): void
+    {
+        $user = $this->user();
+        $secret = $this->enableTotp($user);
+        $svc = app(TwoFAService::class);
+        $now = TOTP::now($secret);
+
+        // Another request accepts the same code between our read and our write.
+        $raced = false;
+        TwoFASetting::retrieved(function () use (&$raced, $user) {
+            if ($raced) return;
+            $raced = true;
+            DB::table('two_fa_settings')->where('user_id', (string) $user->id)
+                ->update(['totp_last_counter' => intdiv(time(), 30)]);
+        });
+
+        $this->assertFalse($svc->validate($user->id, $now), 'code already accepted by the concurrent request');
+    }
+
+    public function test_concurrent_otp_requests_send_only_once(): void
+    {
+        config(['2fa.cooldown_seconds_between_requests' => 30]);
+        $user = $this->user();
+        $svc = app(TwoFAService::class);
+
+        // A second request arrives while the first is still creating its code.
+        $nested = null;
+        TwoFACode::creating(function () use (&$nested, $svc, $user) {
+            if ($nested !== null) return;
+            $nested = 'sent';
+            try {
+                $svc->createSelfGenerated($user->id, 'email', $user->email);
+            } catch (\RuntimeException $e) {
+                $nested = 'blocked';
+            }
+        });
+
+        $svc->createSelfGenerated($user->id, 'email', $user->email);
+
+        $this->assertSame('blocked', $nested);
+        $this->assertCount(1, $this->sent);
+        $this->expectException(\RuntimeException::class);
+        $svc->createSelfGenerated($user->id, 'email', $user->email);
     }
 
     public function test_base32_roundtrip(): void

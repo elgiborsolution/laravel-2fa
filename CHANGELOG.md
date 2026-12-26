@@ -2,6 +2,17 @@
 
 All notable changes to this package are documented here ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/)).
 
+## [2.1.0] - 2026-12-26
+
+### Security
+- TOTP secrets (`totp_secret`, `totp_pending_secret`) are encrypted at rest with the app key (`encrypted` cast). A new migration encrypts existing plain-text secrets; it is idempotent.
+- A TOTP code is accepted at most once even under concurrent requests (atomic conditional update of `totp_last_counter`).
+- The resend cooldown for sent codes (email/SMS/WhatsApp) is enforced with an atomic cache lock, so concurrent requests cannot send more than one code per cooldown window.
+
+### Changed
+- Requires PHP ^8.3 and Laravel 12/13 (the versions CI tests).
+- Run `php artisan migrate`. See README › Upgrading.
+
 ## [2.0.0] - 2026-12-25
 
 ### Security
