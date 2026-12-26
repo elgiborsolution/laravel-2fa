@@ -3,6 +3,7 @@
 namespace ESolution\Laravel2FA\Services;
 
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -103,10 +104,8 @@ class TwoFAService
         $ttl = (int)($this->config['self_generated_ttl'] ?? 300);
         $cooldown = (int)($this->config['cooldown_seconds_between_requests'] ?? 30);
 
-        // Cooldown check
-        $last = TwoFACode::where('user_id', (string)$userId)->whereNull('used_at')
-            ->orderByDesc('id')->first();
-        if ($last && $last->created_at && $last->created_at->diffInSeconds(now()) < $cooldown) {
+        // Cooldown: Cache::add is atomic, so concurrent requests can't both pass and send.
+        if ($cooldown > 0 && !Cache::add('2fa:send-cooldown:'.$userId, true, $cooldown)) {
             throw new \RuntimeException('Too many requests. Please wait a moment.');
         }
 
@@ -182,12 +181,11 @@ class TwoFAService
         // checks. Other purposes (e.g. verifying a new phone) need the sent code.
         if (($purpose === null || $purpose === 'login') && $setting && $setting->enabled && $setting->method === 'totp' && $setting->totp_secret) {
             $counter = TOTP::match($setting->totp_secret, $code, 6, 30, 'sha1', $this->config['totp_drift'] ?? 30);
-            // reject replay of an already-accepted (or older) time-step
-            $ok = $counter !== null && ($setting->totp_last_counter === null || $counter > (int) $setting->totp_last_counter);
-            if ($ok) {
-                $setting->totp_last_counter = $counter;
-                $setting->save();
-            }
+            // Accept a time-step once: the conditional UPDATE lets only one concurrent request win,
+            // and rejects replay of an already-accepted (or older) step.
+            $ok = $counter !== null && TwoFASetting::whereKey($setting->getKey())
+                ->where(fn ($q) => $q->whereNull('totp_last_counter')->orWhere('totp_last_counter', '<', $counter))
+                ->update(['totp_last_counter' => $counter]) === 1;
             $this->logEvent($userId, $ok ? 'totp_validate_success' : 'totp_validate_failed');
             if (!$ok) $this->handleFailedAttempt($userId);
             return $ok;

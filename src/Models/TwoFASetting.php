@@ -13,6 +13,8 @@ class TwoFASetting extends Model
     protected $casts = [
         'enabled' => 'boolean',
         'locked_until' => 'datetime',
+        'totp_secret' => 'encrypted',
+        'totp_pending_secret' => 'encrypted',
     ];
 
     public function __construct(array $attributes = [])
