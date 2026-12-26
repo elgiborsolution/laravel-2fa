@@ -2,6 +2,7 @@
 
 namespace ESolution\Laravel2FA;
 
+use ElgiborSolution\Support\Config\LegacyConfig;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Mail;
@@ -12,6 +13,8 @@ class Laravel2FAServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/2fa.php', '2fa');
+        // Only this install command (and laravel-support's maintenance commands) may run with legacy config.
+        LegacyConfig::installCommand('2fa', '2fa:install');
 
         $this->app->singleton(TwoFAService::class, function ($app) {
             return new TwoFAService(config('2fa'));
@@ -32,7 +35,11 @@ class Laravel2FAServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Routes
+        // Routes. A config cached under 2.2 has no `routes` key (2fa had no route config): use the defaults.
+        // An existing `routes` array without `prefix` stays strict (PackageRoutes raises).
+        if (! is_array(config('2fa.routes'))) {
+            config(['2fa.routes' => ['enabled' => true, 'prefix' => '2fa', 'middleware' => ['web', 'auth']]]);
+        }
         $this->loadRoutesFrom(__DIR__.'/routes/2fa.php');
 
         // Migrations
@@ -41,5 +48,9 @@ class Laravel2FAServiceProvider extends ServiceProvider
         // Config publish
         $this->publishes([__DIR__.'/../config/2fa.php' => config_path('2fa.php')], '2fa-config');
         $this->publishes([__DIR__.'/../database/migrations' => database_path('migrations')], '2fa-migrations');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([Console\InstallCommand::class]);
+        }
     }
 }

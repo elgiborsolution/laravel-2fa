@@ -1,0 +1,66 @@
+{
+    "unauthenticated_401": {
+        "status": 401,
+        "body": "{\"message\":\"Unauthenticated.\"}"
+    },
+    "init_totp_200": {
+        "status": 200,
+        "body": "{\"secret\":\"SECRET\",\"otpauth_uri\":\"otpauth:\\/\\/totp\\/Laravel:golden?secret=SECRET&issuer=Laravel&period=30&digits=6\"}"
+    },
+    "confirm_totp_422": {
+        "status": 422,
+        "body": "{\"message\":\"The code field is required.\",\"errors\":{\"code\":[\"The code field is required.\"]}}"
+    },
+    "confirm_totp_false_200": {
+        "status": 200,
+        "body": "{\"success\":false}"
+    },
+    "confirm_totp_200": {
+        "status": 200,
+        "body": "{\"success\":true}"
+    },
+    "init_totp_422_code_required": {
+        "status": 422,
+        "body": "{\"message\":\"The code field is required.\",\"errors\":{\"code\":[\"The code field is required.\"]}}"
+    },
+    "init_totp_422_invalid_code": {
+        "status": 422,
+        "body": "{\"message\":\"Invalid 2FA code.\",\"errors\":{\"code\":[\"Invalid 2FA code.\"]}}"
+    },
+    "validate_422": {
+        "status": 422,
+        "body": "{\"message\":\"The code field is required.\",\"errors\":{\"code\":[\"The code field is required.\"]}}"
+    },
+    "validate_false_200": {
+        "status": 200,
+        "body": "{\"success\":false}"
+    },
+    "create_200": {
+        "status": 200,
+        "body": "{\"id\":1,\"expires_at\":\"2026-12-01T10:05:00.000000Z\",\"ttl\":300}"
+    },
+    "create_422_channel": {
+        "status": 422,
+        "body": "{\"message\":\"The selected channel is invalid.\",\"errors\":{\"channel\":[\"The selected channel is invalid.\"]}}"
+    },
+    "validate_200": {
+        "status": 200,
+        "body": "{\"success\":true}"
+    },
+    "create_422_no_destination": {
+        "status": 422,
+        "body": "{\"message\":\"No email destination on file for this account.\",\"errors\":{\"channel\":[\"No email destination on file for this account.\"]}}"
+    },
+    "create_500_cooldown": {
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    "disable_422_invalid_code": {
+        "status": 422,
+        "body": "{\"message\":\"Invalid 2FA code.\",\"errors\":{\"code\":[\"Invalid 2FA code.\"]}}"
+    },
+    "disable_200": {
+        "status": 200,
+        "body": "{\"success\":true}"
+    }
+}

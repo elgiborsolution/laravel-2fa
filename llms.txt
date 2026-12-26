@@ -4,11 +4,13 @@
 
 - No permissions; routes act on the authenticated user only.
 - Tags have no prefix.
+- Requires elgibor-solution/laravel-support; responses unchanged by default, `ELGIBOR_RESPONSE_ENVELOPE=true` wraps them in `{status, message, data, errors}`.
 
 ## Docs
 
 - [README](https://github.com/elgiborsolution/laravel-2fa/blob/main/README.md): install, configuration, routes, facade, security notes, upgrading
 - [AGENTS.md](https://github.com/elgiborsolution/laravel-2fa/blob/main/AGENTS.md): concise reference for developers and AI agents
 - [CHANGELOG](https://github.com/elgiborsolution/laravel-2fa/blob/main/CHANGELOG.md)
+- [UPGRADE](https://github.com/elgiborsolution/laravel-2fa/blob/main/UPGRADE.md): upgrade steps per version
 - [OpenAPI](https://github.com/elgiborsolution/laravel-2fa/blob/main/docs/openapi.json): OpenAPI 3.1 spec of every route with request/response schemas (no permissions)
 - [Config](https://github.com/elgiborsolution/laravel-2fa/blob/main/config/2fa.php)

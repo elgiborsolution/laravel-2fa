@@ -3,6 +3,7 @@
 namespace ESolution\Laravel2FA\Http\Controllers;
 
 use Dedoc\Scramble\Attributes\BodyParameter;
+use ElgiborSolution\Support\Http\ApiResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +29,9 @@ class TwoFAController extends Controller
         $userId = $request->user()->getKey();
         // Re-enrolling replaces (and disables) the current secret, so it needs a valid code.
         $this->requireCurrentCode($request, $userId);
-        return response()->json($this->service->initTotp($userId, $request->get('label')));
+        $totp = $this->service->initTotp($userId, $request->get('label'));
+
+        return ApiResponse::enabled() ? ApiResponse::success($totp) : response()->json($totp);
     }
 
     /**
@@ -39,7 +42,7 @@ class TwoFAController extends Controller
         $request->validate(['code' => 'required|string']);
         $userId = $request->user()->getKey();
         $ok = $this->service->confirmTotp($userId, $request->get('code'));
-        return response()->json(['success' => $ok]);
+        return ApiResponse::enabled() ? ApiResponse::success(['success' => $ok]) : response()->json(['success' => $ok]);
     }
 
     /**
@@ -51,7 +54,8 @@ class TwoFAController extends Controller
         $userId = $request->user()->getKey();
         $this->requireCurrentCode($request, $userId);
         $this->service->disable($userId);
-        return response()->json(['success' => true]);
+
+        return ApiResponse::enabled() ? ApiResponse::success(['success' => true]) : response()->json(['success' => true]);
     }
 
     /**
@@ -77,7 +81,7 @@ class TwoFAController extends Controller
         }
 
         $res = $this->service->createSelfGenerated($user->getKey(), $channel, $destination, $request->get('purpose'));
-        return response()->json($res);
+        return ApiResponse::enabled() ? ApiResponse::success($res) : response()->json($res);
     }
 
     /**
@@ -90,7 +94,7 @@ class TwoFAController extends Controller
         $request->validate(['code' => 'required|string', 'purpose' => 'nullable|string']);
         $userId = $request->user()->getKey();
         $ok = $this->service->validate($userId, $request->get('code'), $request->get('purpose'));
-        return response()->json(['success' => $ok]);
+        return ApiResponse::enabled() ? ApiResponse::success(['success' => $ok]) : response()->json(['success' => $ok]);
     }
 
     protected function requireCurrentCode(Request $request, $userId): void

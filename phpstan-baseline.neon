@@ -1,0 +1,121 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Parameter \#2 \$counter of static method ESolution\\Laravel2FA\\Helpers\\TOTP\:\:at\(\) expects int, float given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Helpers/TOTP.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$enabled\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Http/Middleware/Enforce2FA.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$locked_until\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Http/Middleware/Enforce2FA.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$attempts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$channel\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$code_hash\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$code_plain\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$destination\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$expires_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$ip\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$max_attempts\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$purpose\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$user_agent\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFACode\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$enabled\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$locked_until\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$method\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$totp_last_counter\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$totp_pending_secret\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/TwoFAService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\Laravel2FA\\Models\\TwoFASetting\:\:\$totp_secret\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Services/TwoFAService.php

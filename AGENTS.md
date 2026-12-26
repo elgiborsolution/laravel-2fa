@@ -6,7 +6,7 @@ Two-factor authentication for Laravel: authenticator-app TOTP and self-generated
 
 ```bash
 composer require elgibor-solution/laravel-2fa
-php artisan vendor:publish --tag=2fa-config        # optional, config/2fa.php
+php artisan 2fa:install                            # publishes config/2fa.php (idempotent, --force overwrites), prints next steps
 php artisan migrate
 ```
 
@@ -14,6 +14,7 @@ php artisan migrate
 - Migrations are auto-loaded (`loadMigrationsFrom`); publishing them is optional.
 - Requires `APP_KEY` (codes are HMAC-hashed and TOTP secrets encrypted with it). Rotating it needs `APP_PREVIOUS_KEYS`.
 - SMS/WhatsApp need a sender bound by the app (see Public API); email uses `Mail::raw()`.
+- Requires elgibor-solution/laravel-support ^1.1 (routes via `PackageRoutes::api('2fa', ...)`, optional response envelope).
 - Used by elgibor-solution/laravel-authentication as its default second factor (adapter lives in that package).
 
 ## Public API
@@ -31,7 +32,7 @@ php artisan migrate
 
 OpenAPI 3.1 spec of these routes: `docs/openapi.json`.
 
-Routes (middleware `web`, `auth`, `throttle:<ip_rate_limit.max_per_minute>,1`; names `2fa.*`):
+Routes (prefix `routes.prefix` = `2fa`, middleware `routes.middleware` = `web`, `auth` + `throttle:<ip_rate_limit.max_per_minute>,1` appended in code; names `2fa.*`; marked laravel-support API routes):
 
 | Method | Path | Ability | Purpose |
 | --- | --- | --- | --- |
@@ -40,6 +41,8 @@ Routes (middleware `web`, `auth`, `throttle:<ip_rate_limit.max_per_minute>,1`; n
 | POST | /2fa/disable | auth (valid `code` if 2FA enabled) | Disable 2FA |
 | POST | /2fa/create | auth | Send a code (`channel`, `purpose?`) to the destination on file |
 | POST | /2fa/validate | auth | Validate `code` (`purpose?`), returns `{success}` |
+
+Responses: envelope off (default) = byte-identical 2.2 bodies; `ELGIBOR_RESPONSE_ENVELOPE=true` = `{status, message, data: <old body>, errors}` and envelope errors (JSON 401 instead of the `login` redirect).
 
 ## Config (`config/2fa.php`)
 
@@ -55,6 +58,7 @@ Routes (middleware `web`, `auth`, `throttle:<ip_rate_limit.max_per_minute>,1`; n
 - `totp_drift`: allowed TOTP clock drift in seconds (30).
 - `issuer`: issuer in the otpauth URI (`APP_NAME`).
 - `tables`: `codes`, `settings`, `logs` table names.
+- `routes`: `enabled` (true; false registers no routes), `prefix` (`2fa`), `middleware` (`['web', 'auth']`).
 
 ## Permissions
 
@@ -79,11 +83,13 @@ No Laravel events. Every action writes a row to `two_fa_logs` (`user_id`, `event
 - `/2fa/create` sends only to the destination on file, never to a request-supplied address.
 - Disabling or re-enrolling while enabled requires a valid code.
 - Resend cooldown uses atomic `Cache::add`.
+- Both envelope modes: off = byte-identical legacy bodies (golden fixtures `tests/Fixtures/legacy/responses.json`, never re-record to make a test pass); on = mechanical rule (old body -> `data`).
+- Default routes keep URI, name and middleware (`web`, `auth`, throttle) of 2.2.
 - Released migrations are immutable: schema changes go in a new, rerun-safe migration.
 
 ## Working on this repo
 
-- `composer install`, `composer test` (PHPUnit + Orchestra Testbench; tests in `tests/Feature`, base `tests/TestCase.php`), `composer validate --strict`, `composer audit`.
-- CI (`.github/workflows/ci.yml`): PHP 8.3 / Laravel 12 and PHP 8.4 / Laravel 13.
+- `composer install`, `composer test` (PHPUnit + Orchestra Testbench; tests in `tests/Feature`, base `tests/TestCase.php`), `composer validate --strict`, `composer audit`, `composer analyse` (PHPStan level 5 + `phpstan-baseline.neon`), `vendor/bin/esol-lint readme README.md`.
+- CI (`.github/workflows/ci.yml`): PHP 8.3/8.4 x Laravel 12/13; PHPStan, README lint and `openapi:check` in the 8.4/13 cell.
 - `composer openapi` regenerates `docs/openapi.json` (dedoc/scramble via Testbench, `tools/openapi.php`); `composer openapi:check` fails if it is stale (CI, PHP 8.4/Laravel 13 cell). Rerun after changing routes, controllers, validation rules or models.
-- CHANGELOG.md (Keep a Changelog) entry per change; SemVer; tags have no prefix (e.g. `2.1.1`). New config key/command = minor, docs-only = patch, breaking = major.
+- CHANGELOG.md (Keep a Changelog) entry per change; SemVer; tags have no prefix (e.g. `2.1.1`). New config key/command = minor, docs-only = patch, breaking = major. Upgrade steps go in UPGRADE.md.

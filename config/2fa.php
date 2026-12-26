@@ -24,6 +24,14 @@ return [
         'whatsapp' => 'phone',
     ],
 
+    // HTTP routes (POST /2fa/*). 'enabled' => false registers none. The per-IP
+    // throttle (ip_rate_limit.max_per_minute) is always appended in code.
+    'routes' => [
+        'enabled' => true,
+        'prefix' => '2fa',
+        'middleware' => ['web', 'auth'],
+    ],
+
     // Code length for self-generated codes
     'code_length' => 6,
 

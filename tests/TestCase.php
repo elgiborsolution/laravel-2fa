@@ -2,6 +2,7 @@
 
 namespace ESolution\Laravel2FA\Tests;
 
+use ElgiborSolution\Support\SupportServiceProvider;
 use ESolution\Laravel2FA\Laravel2FAServiceProvider;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Orchestra\Testbench\TestCase as BaseTestCase;
@@ -13,7 +14,7 @@ class TestCase extends BaseTestCase
 
     protected function getPackageProviders($app)
     {
-        return [Laravel2FAServiceProvider::class];
+        return [SupportServiceProvider::class, Laravel2FAServiceProvider::class];
     }
 
     protected function defineEnvironment($app)
