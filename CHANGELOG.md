@@ -12,7 +12,7 @@ All notable changes to this package are documented here ([Keep a Changelog](http
 - `UPGRADE.md` (upgrade notes moved out of the README); PHPStan level 5 with baseline, README lint, dependabot, CODEOWNERS; CI runs PHP 8.3/8.4 x Laravel 12/13.
 
 ### Changed
-- Requires `elgibor-solution/laravel-support` ^1.0.
+- Requires `elgibor-solution/laravel-support` ^1.1.
 
 ## [2.2.0] - 2026-12-26
 

@@ -2,7 +2,7 @@
 
 ## From 2.2 to 2.3
 
-Nothing to change. Requires elgibor-solution/laravel-support ^1.0 (installed by composer), PHP ^8.3, Laravel 12 or 13.
+Nothing to change. Requires elgibor-solution/laravel-support ^1.1 (installed by composer), PHP ^8.3, Laravel 12 or 13.
 
 ### Config (optional)
 A published `config/2fa.php` keeps working: the new `routes` key falls back to the package default (also for a

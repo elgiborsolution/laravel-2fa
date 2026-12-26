@@ -14,7 +14,7 @@ php artisan migrate
 - Migrations are auto-loaded (`loadMigrationsFrom`); publishing them is optional.
 - Requires `APP_KEY` (codes are HMAC-hashed and TOTP secrets encrypted with it). Rotating it needs `APP_PREVIOUS_KEYS`.
 - SMS/WhatsApp need a sender bound by the app (see Public API); email uses `Mail::raw()`.
-- Requires elgibor-solution/laravel-support ^1.0 (routes via `PackageRoutes::api('2fa', ...)`, optional response envelope).
+- Requires elgibor-solution/laravel-support ^1.1 (routes via `PackageRoutes::api('2fa', ...)`, optional response envelope).
 - Used by elgibor-solution/laravel-authentication as its default second factor (adapter lives in that package).
 
 ## Public API
