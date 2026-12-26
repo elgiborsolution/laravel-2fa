@@ -29,6 +29,8 @@ php artisan migrate
 - Middleware `Http\Middleware\Enforce2FA` (not registered by the package): aborts 423 while the user's 2FA is locked.
 - Models: `TwoFASetting`, `TwoFACode`, `TwoFALog` (tables from `2fa.tables`).
 
+OpenAPI 3.1 spec of these routes: `docs/openapi.json`.
+
 Routes (middleware `web`, `auth`, `throttle:<ip_rate_limit.max_per_minute>,1`; names `2fa.*`):
 
 | Method | Path | Ability | Purpose |
@@ -83,4 +85,5 @@ No Laravel events. Every action writes a row to `two_fa_logs` (`user_id`, `event
 
 - `composer install`, `composer test` (PHPUnit + Orchestra Testbench; tests in `tests/Feature`, base `tests/TestCase.php`), `composer validate --strict`, `composer audit`.
 - CI (`.github/workflows/ci.yml`): PHP 8.3 / Laravel 12 and PHP 8.4 / Laravel 13.
+- `composer openapi` regenerates `docs/openapi.json` (dedoc/scramble via Testbench, `tools/openapi.php`); `composer openapi:check` fails if it is stale (CI, PHP 8.4/Laravel 13 cell). Rerun after changing routes, controllers, validation rules or models.
 - CHANGELOG.md (Keep a Changelog) entry per change; SemVer; tags have no prefix (e.g. `2.1.1`). New config key/command = minor, docs-only = patch, breaking = major.
