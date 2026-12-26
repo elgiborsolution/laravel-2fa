@@ -2,6 +2,11 @@
 
 All notable changes to this package are documented here ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/)).
 
+## [2.1.1] - 2026-12-26
+
+### Added
+- `AGENTS.md`, `CLAUDE.md` and `llms.txt` describing the package for developers and AI agents (docs only, no code change).
+
 ## [2.1.0] - 2026-12-26
 
 ### Security
