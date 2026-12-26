@@ -2,6 +2,7 @@
 
 namespace ESolution\Laravel2FA\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Routing\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,12 @@ class TwoFAController extends Controller
         $this->service = $service;
     }
 
-    // Start TOTP (returns secret + otpauth uri)
+    /**
+     * Start (or re-enroll) TOTP: returns a new secret and otpauth URI.
+     *
+     * The new secret is only staged; the current one stays active until `/2fa/confirm-totp` succeeds.
+     */
+    #[BodyParameter('code', 'Current 2FA code; required (and must be valid) while 2FA is enabled.', type: 'string')]
     public function initTotp(Request $request)
     {
         $userId = $request->user()->getKey();
@@ -25,7 +31,9 @@ class TwoFAController extends Controller
         return response()->json($this->service->initTotp($userId, $request->get('label')));
     }
 
-    // Confirm TOTP with a code to enable
+    /**
+     * Enable the staged TOTP secret with a code from the authenticator app.
+     */
     public function confirmTotp(Request $request)
     {
         $request->validate(['code' => 'required|string']);
@@ -34,7 +42,10 @@ class TwoFAController extends Controller
         return response()->json(['success' => $ok]);
     }
 
-    // Disable any 2FA
+    /**
+     * Disable 2FA for the authenticated user.
+     */
+    #[BodyParameter('code', 'Current 2FA code; required (and must be valid) while 2FA is enabled.', type: 'string')]
     public function disable(Request $request)
     {
         $userId = $request->user()->getKey();
@@ -43,7 +54,11 @@ class TwoFAController extends Controller
         return response()->json(['success' => true]);
     }
 
-    // Create self-generated code and send it to the user's own address/number
+    /**
+     * Create a one-time code and send it to the user's own email/phone on file.
+     *
+     * The destination comes from the user attribute in `config('2fa.destinations')`; a destination in the request is ignored.
+     */
     public function createCode(Request $request)
     {
         $request->validate([
@@ -65,7 +80,11 @@ class TwoFAController extends Controller
         return response()->json($res);
     }
 
-    // Validate any code (TOTP or self-generated)
+    /**
+     * Validate a code (TOTP or self-generated).
+     *
+     * `purpose` must match the one used in `/2fa/create`.
+     */
     public function validateCode(Request $request)
     {
         $request->validate(['code' => 'required|string', 'purpose' => 'nullable|string']);

@@ -2,6 +2,13 @@
 
 All notable changes to this package are documented here ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/)).
 
+## [2.2.0] - 2026-12-26
+
+### Added
+- `docs/openapi.json`: OpenAPI 3.1 spec of the five `/2fa/*` routes, generated with dedoc/scramble (dev-only dependency, pinned `0.13.55`) via `tools/openapi.php`.
+- `composer openapi` (regenerate) and `composer openapi:check` (fail on drift; runs in CI on PHP 8.4 / Laravel 13).
+- PHPDoc summaries and `#[BodyParameter('code')]` attributes on `TwoFAController` for the spec (attributes are inert at runtime).
+
 ## [2.1.1] - 2026-12-26
 
 ### Added
