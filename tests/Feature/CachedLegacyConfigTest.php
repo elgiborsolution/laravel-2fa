@@ -52,4 +52,31 @@ class CachedLegacyConfigTest extends TestCase
             $_SERVER['argv'] = $argv;
         }
     }
+
+    public function test_strict_path_only_warns_in_the_declared_install_command(): void
+    {
+        $this->app['config']->set('2fa.routes', ['enabled' => true, 'middleware' => ['web']]);
+        $boot = function (string $command): void {
+            $argv = $_SERVER['argv'] ?? null;
+            $_SERVER['argv'] = ['artisan', $command];
+            try {
+                (new Laravel2FAServiceProvider($this->app))->boot();
+            } finally {
+                $_SERVER['argv'] = $argv;
+            }
+        };
+
+        \Illuminate\Support\Facades\Log::spy();
+        $boot('2fa:install');
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->once();
+
+        foreach (['other:install', 'route:cache'] as $command) {
+            try {
+                $boot($command);
+                $this->fail("expected LegacyConfigException in {$command}");
+            } catch (\ElgiborSolution\Support\Exceptions\LegacyConfigException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
 }

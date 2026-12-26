@@ -2,6 +2,7 @@
 
 namespace ESolution\Laravel2FA;
 
+use ElgiborSolution\Support\Config\LegacyConfig;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Mail;
@@ -12,6 +13,8 @@ class Laravel2FAServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/2fa.php', '2fa');
+        // Only this install command (and laravel-support's maintenance commands) may run with legacy config.
+        LegacyConfig::installCommand('2fa', '2fa:install');
 
         $this->app->singleton(TwoFAService::class, function ($app) {
             return new TwoFAService(config('2fa'));
