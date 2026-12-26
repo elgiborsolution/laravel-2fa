@@ -1,0 +1,13 @@
+# elgibor-solution/laravel-2fa
+
+> Laravel package for two-factor authentication: authenticator-app TOTP and one-time codes sent by email (built-in), SMS or WhatsApp (app-bound sender callables). Codes are hashed, expiring, single use and attempt-limited; TOTP secrets are encrypted and replay-protected. Exposes the `TwoFA` facade / `TwoFAService` and five `POST /2fa/*` routes for the authenticated user. elgibor-solution/laravel-authentication uses it as its default second factor.
+
+- No permissions; routes act on the authenticated user only.
+- Tags have no prefix.
+
+## Docs
+
+- [README](https://github.com/elgiborsolution/laravel-2fa/blob/main/README.md): install, configuration, routes, facade, security notes, upgrading
+- [AGENTS.md](https://github.com/elgiborsolution/laravel-2fa/blob/main/AGENTS.md): concise reference for developers and AI agents
+- [CHANGELOG](https://github.com/elgiborsolution/laravel-2fa/blob/main/CHANGELOG.md)
+- [Config](https://github.com/elgiborsolution/laravel-2fa/blob/main/config/2fa.php)
