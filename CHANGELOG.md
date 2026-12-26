@@ -6,7 +6,8 @@ All notable changes to this package are documented here ([Keep a Changelog](http
 
 ### Added
 - `routes` config key (`enabled`, `prefix` = `2fa`, `middleware` = `['web', 'auth']`); routes register through elgibor-solution/laravel-support `PackageRoutes::api()`. Defaults keep every URL, route name and middleware (the throttle is still appended in code).
-- Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`, laravel-support): `{status, message, data, errors}` with the old body in `data`, envelope errors on `/2fa/*` (JSON 401 instead of the `login` redirect). Off by default: responses are byte-identical to 2.2 (golden tests).
+- Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`, laravel-support): `{status, message, data, errors}` with the old body in `data`, envelope errors on `/2fa/*` (JSON 401 instead of the `login` redirect). Off by default: responses are byte-identical to 2.2 (golden tests). The switch is app-wide: apps that already set `ELGIBOR_RESPONSE_ENVELOPE=true` for other packages get the new `/2fa/*` bodies and the JSON 401 as soon as they install 2.3.0 (UPGRADE.md).
+- A config without a `routes` key (published or cached under 2.2) uses the default routes; a `routes` array without `prefix` throws `LegacyConfigException`.
 - `php artisan 2fa:install [--force]`.
 - `UPGRADE.md` (upgrade notes moved out of the README); PHPStan level 5 with baseline, README lint, dependabot, CODEOWNERS; CI runs PHP 8.3/8.4 x Laravel 12/13.
 

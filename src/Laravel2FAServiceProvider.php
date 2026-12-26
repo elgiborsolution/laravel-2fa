@@ -32,7 +32,11 @@ class Laravel2FAServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Routes
+        // Routes. A config cached under 2.2 has no `routes` key (2fa had no route config): use the defaults.
+        // An existing `routes` array without `prefix` stays strict (PackageRoutes raises).
+        if (! is_array(config('2fa.routes'))) {
+            config(['2fa.routes' => ['enabled' => true, 'prefix' => '2fa', 'middleware' => ['web', 'auth']]]);
+        }
         $this->loadRoutesFrom(__DIR__.'/routes/2fa.php');
 
         // Migrations

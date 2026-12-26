@@ -5,7 +5,8 @@
 Nothing to change. Requires elgibor-solution/laravel-support ^1.0 (installed by composer), PHP ^8.3, Laravel 12 or 13.
 
 ### Config (optional)
-A published `config/2fa.php` keeps working: the new `routes` key falls back to the package default.
+A published `config/2fa.php` keeps working: the new `routes` key falls back to the package default (also for a
+config cached under 2.2). A `routes` array you add must contain `prefix`.
 ```diff
 + 'routes' => [
 +     'enabled' => true,
@@ -15,8 +16,11 @@ A published `config/2fa.php` keeps working: the new `routes` key falls back to t
 ```
 The throttle `throttle:<ip_rate_limit.max_per_minute>,1` is always appended in code.
 
-### Responses (optional)
-Unchanged by default. With `ELGIBOR_RESPONSE_ENVELOPE=true`:
+### Responses (optional, app-wide)
+Unchanged by default. The envelope switch is app-wide (one `ELGIBOR_RESPONSE_ENVELOPE` for every elgibor package):
+an app that already set `ELGIBOR_RESPONSE_ENVELOPE=true` for other packages gets the new `/2fa/*` bodies below, and a
+JSON 401 instead of the redirect to `login`, as soon as it installs 2.3.0. Update those `/2fa/*` clients together with
+the upgrade. With `ELGIBOR_RESPONSE_ENVELOPE=true`:
 ```diff
 - {"success": true}
 + {"status": 200, "message": "OK", "data": {"success": true}, "errors": null}
