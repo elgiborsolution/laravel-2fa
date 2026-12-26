@@ -7,7 +7,9 @@ use ESolution\Laravel2FA\Models\TwoFASetting;
 use ESolution\Laravel2FA\Tests\TestCase;
 use ESolution\Laravel2FA\Tests\TestUser;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Golden responses of every endpoint, recorded from 2.2.0 (before the envelope existed).
@@ -60,6 +62,54 @@ class LegacyResponsesTest extends TestCase
     }
 
     /**
+     * Same scenario with ELGIBOR_RESPONSE_ENVELOPE on: every response is the legacy one converted by the
+     * design's mechanical rule (old success body -> data, error -> message + errors, 5xx hidden).
+     */
+    public function test_on_mode_converts_every_legacy_response_by_the_mechanical_rule(): void
+    {
+        config(['elgibor.responses.envelope' => true]);
+        $legacy = json_decode(file_get_contents(self::FIXTURE), true, flags: JSON_THROW_ON_ERROR);
+
+        foreach ($this->scenario() as $case => $response) {
+            $this->assertSame($legacy[$case]['status'], $response['status'], "status unchanged: {$case}");
+            $this->assertSame(self::envelopeOf($legacy[$case]), json_decode($response['body'], true), "envelope: {$case}");
+        }
+    }
+
+    /** @param  array{status: int, body: string}  $legacy */
+    private static function envelopeOf(array $legacy): array
+    {
+        $status = $legacy['status'];
+        $old = json_decode($legacy['body'], true);
+
+        if ($status < 300) {
+            return ['status' => $status, 'message' => Response::$statusTexts[$status], 'data' => $old, 'errors' => null];
+        }
+
+        $message = $status >= 500 ? 'Server error.' : ($old['message'] ?? Response::$statusTexts[$status]);
+
+        return ['status' => $status, 'message' => $message, 'data' => null, 'errors' => $old['errors'] ?? null];
+    }
+
+    public function test_on_mode_web_routes_answer_json_401_instead_of_redirecting(): void
+    {
+        Route::get('login', fn () => 'login')->name('login');
+        $this->post('2fa/validate', ['code' => '123456'])->assertRedirect('login'); // off: Laravel's login redirect
+
+        config(['elgibor.responses.envelope' => true]);
+        $this->post('2fa/validate', ['code' => '123456'])
+            ->assertStatus(401)->assertExactJson(['status' => 401, 'message' => 'Unauthenticated.', 'data' => null, 'errors' => null]);
+    }
+
+    public function test_on_mode_keeps_host_routes_unchanged(): void
+    {
+        config(['elgibor.responses.envelope' => true]);
+        Route::middleware(['web', 'auth'])->post('host/secure', fn () => ['ok' => true]);
+
+        $this->postJson('host/secure')->assertStatus(401)->assertExactJson(['message' => 'Unauthenticated.']);
+    }
+
+    /**
      * Calls every endpoint (success and error shapes) in a fixed order with a fixed clock.
      *
      * @return array<string, array{status: int, body: string}>
@@ -82,7 +132,7 @@ class LegacyResponsesTest extends TestCase
 
         // TOTP enrollment
         $init = $this->postJson('2fa/init-totp', ['label' => 'golden']);
-        $secret = $init->json('secret');
+        $secret = $init->json('secret') ?? $init->json('data.secret');
         $rec('init_totp_200', $init);
         $rec('confirm_totp_422', $this->postJson('2fa/confirm-totp', []));
         $rec('confirm_totp_false_200', $this->postJson('2fa/confirm-totp', ['code' => $this->wrong(TOTP::now($secret))]));

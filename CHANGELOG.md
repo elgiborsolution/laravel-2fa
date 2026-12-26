@@ -2,6 +2,17 @@
 
 All notable changes to this package are documented here ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/)).
 
+## [2.3.0] - 2026-12-26
+
+### Added
+- `routes` config key (`enabled`, `prefix` = `2fa`, `middleware` = `['web', 'auth']`); routes register through elgibor-solution/laravel-support `PackageRoutes::api()`. Defaults keep every URL, route name and middleware (the throttle is still appended in code).
+- Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`, laravel-support): `{status, message, data, errors}` with the old body in `data`, envelope errors on `/2fa/*` (JSON 401 instead of the `login` redirect). Off by default: responses are byte-identical to 2.2 (golden tests).
+- `php artisan 2fa:install [--force]`.
+- `UPGRADE.md` (upgrade notes moved out of the README); PHPStan level 5 with baseline, README lint, dependabot, CODEOWNERS; CI runs PHP 8.3/8.4 x Laravel 12/13.
+
+### Changed
+- Requires `elgibor-solution/laravel-support` ^1.0.
+
 ## [2.2.0] - 2026-12-26
 
 ### Added

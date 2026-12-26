@@ -41,5 +41,9 @@ class Laravel2FAServiceProvider extends ServiceProvider
         // Config publish
         $this->publishes([__DIR__.'/../config/2fa.php' => config_path('2fa.php')], '2fa-config');
         $this->publishes([__DIR__.'/../database/migrations' => database_path('migrations')], '2fa-migrations');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([Console\InstallCommand::class]);
+        }
     }
 }

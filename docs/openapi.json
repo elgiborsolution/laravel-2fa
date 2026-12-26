@@ -91,15 +91,52 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "success": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "success"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "success"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "success"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -175,24 +212,70 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "expires_at": {
-                                            "format": "date-time",
-                                            "type": "string"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "expires_at": {
+                                                            "format": "date-time",
+                                                            "type": "string"
+                                                        },
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "ttl": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "expires_at",
+                                                        "ttl"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
                                         },
-                                        "id": {
-                                            "type": "integer"
-                                        },
-                                        "ttl": {
-                                            "type": "integer"
+                                        {
+                                            "properties": {
+                                                "expires_at": {
+                                                    "format": "date-time",
+                                                    "type": "string"
+                                                },
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "ttl": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "expires_at",
+                                                "ttl"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "id",
-                                        "expires_at",
-                                        "ttl"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -253,15 +336,52 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "success": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "success"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "success"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "success"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -323,20 +443,62 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "otpauth_uri": {
-                                            "type": "string"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "otpauth_uri": {
+                                                            "type": "string"
+                                                        },
+                                                        "secret": {
+                                                            "const": "",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "secret",
+                                                        "otpauth_uri"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
                                         },
-                                        "secret": {
-                                            "const": "",
-                                            "type": "string"
+                                        {
+                                            "properties": {
+                                                "otpauth_uri": {
+                                                    "type": "string"
+                                                },
+                                                "secret": {
+                                                    "const": "",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "secret",
+                                                "otpauth_uri"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "secret",
-                                        "otpauth_uri"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -404,15 +566,52 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "success": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "success"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "success"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "success"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
