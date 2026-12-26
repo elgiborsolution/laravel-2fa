@@ -51,11 +51,5 @@
     "analyse": "PHPStan level 5 (with baseline)",
     "openapi": "Regenerate docs/openapi.json",
     "openapi:check": "Fail if docs/openapi.json is out of date"
-  },
-  "repositories": [
-    {
-      "type": "vcs",
-      "url": "https://github.com/elgiborsolution/laravel-support"
-    }
-  ]
+  }
 }
